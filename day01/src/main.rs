@@ -3,8 +3,7 @@ use std::collections::{BinaryHeap, HashMap};
 
 fn parse_input(input: &str) -> HashMap<u32, u32> {
     let mut map = HashMap::new();
-    input
-        .lines().for_each(|line| {
+    input.lines().for_each(|line| {
         let num = line.parse::<u32>().unwrap();
         *map.entry(num).or_insert(0) += 1;
     });
@@ -12,12 +11,11 @@ fn parse_input(input: &str) -> HashMap<u32, u32> {
 }
 
 fn part_one(input: &str) -> u32 {
-    let mut inputs = parse_input(input);
+    let inputs = parse_input(input);
     let mut heap = BinaryHeap::new();
     for (val, count) in inputs {
         heap.push((count, val));
     }
-
 
     let most_freq = heap.pop().unwrap().1;
     let sec_freq = heap.pop().unwrap().1;
@@ -26,12 +24,11 @@ fn part_one(input: &str) -> u32 {
 }
 
 fn part_two(input: &str) -> u32 {
-    let mut inputs = parse_input(input);
+    let inputs = parse_input(input);
     let mut heap = BinaryHeap::new();
     for (val, count) in inputs {
         heap.push(Reverse((count, val)));
     }
-
 
     let most_freq = heap.pop().unwrap().0.1;
     let sec_freq = heap.pop().unwrap().0.1;
@@ -54,8 +51,4 @@ mod tests {
     }
 }
 
-fn main() {
-    const INPUT: &str = include_str!("input.txt");
-    println!("{} part one: {}", env!("CARGO_PKG_NAME"), part_one(INPUT));
-    println!("{} part two: {}", env!("CARGO_PKG_NAME"), part_two(INPUT));
-}
+utils::aoc_main!();

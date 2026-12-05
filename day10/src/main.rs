@@ -142,8 +142,15 @@ fn part_two(input: &str) -> u64 {
                 .iter()
                 .enumerate()
                 .filter(|(_bt_id, toggles)| toggles.contains(&i))
-                .map(|(bt_id, _toggles)| &z3_consts[bt_id]).collect::<Vec<_>>();
-            solver.assert(button_ids.iter().map(|a| *a).sum::<z3::ast::Int>().eq(*target));
+                .map(|(bt_id, _toggles)| &z3_consts[bt_id])
+                .collect::<Vec<_>>();
+            solver.assert(
+                button_ids
+                    .iter()
+                    .map(|a| *a)
+                    .sum::<z3::ast::Int>()
+                    .eq(*target),
+            );
         }
         let mut min = u64::MAX;
         for solution in solver.solutions(z3_consts, true) {
