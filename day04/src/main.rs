@@ -1,62 +1,39 @@
-fn part_two(input: &str) -> i32 {
-    let mut paper_map = utils::matrix::parse_matrix(input);
-    let mut full_sum = 0;
-    let mut started = true;
-    let mut removed: Vec<(i32, i32)> = Vec::new();
-    while !removed.is_empty() || started {
-        started = false;
-        for (i, j) in removed.iter() {
-            paper_map[*i as usize][*j as usize] = '.';
-        }
-        removed.clear();
-        for i in 0..paper_map.len() {
-            for j in 0..paper_map[i].len() {
-                if paper_map[i][j] == '@' && count_neighbours(&paper_map, i as i32, j as i32) < 4 {
-                    full_sum += 1;
-                    removed.push((i as i32, j as i32));
-                }
-            }
-        }
-    }
 
-    full_sum
+use itertools::Itertools;
+
+struct Barcode {
+    chars: Vec<char>,
 }
 
-fn count_neighbours(matrix: &[Vec<char>], i: i32, j: i32) -> usize {
-    let mut neighbours = 0;
-    for i_adj in i - 1..=i + 1 {
-        for j_adj in j - 1..=j + 1 {
-            if i_adj < 0 || j_adj < 0 {
-                continue;
-            }
-            if i_adj == i && j_adj == j {
-                continue;
-            }
-            match matrix
-                .get(i_adj as usize)
-                .and_then(|row| row.get(j_adj as usize))
-            {
-                None => {}
-                Some('@') => neighbours += 1,
-                Some(_) => {}
+impl Barcode {
+    fn new(input: &str) -> Self {
+        Self{chars: input.chars().collect()}
+    }
+    fn get_cost(&self) -> usize {
+        for pattern_len in 1..self.chars.len()+1 {
+            if (0..pattern_len).all(|p| {
+                self.chars.iter().skip(p).step_by(pattern_len).filter(|c| **c!='?').all_equal()
+            }) {
+                return pattern_len;
             }
         }
+        self.chars.len()
     }
-    neighbours
 }
 
-fn part_one(input: &str) -> i32 {
-    let paper_map = utils::matrix::parse_matrix(input);
-    let mut full_sum = 0;
-    for i in 0..paper_map.len() {
-        for j in 0..paper_map[i].len() {
-            if paper_map[i][j] == '@' && count_neighbours(&paper_map, i as i32, j as i32) < 4 {
-                full_sum += 1;
-            }
-        }
+fn part_two(input: &str) -> usize {
+    let input_p2 = input.replace("\n", "");
+    part_one(&input_p2)
+}
+
+fn part_one(input: &str) -> usize {
+    let mut total = 0;
+    for barcode_str in input.lines() {
+        let barcode = Barcode::new(barcode_str);
+        total += barcode.get_cost();
     }
 
-    full_sum
+    total
 }
 
 #[cfg(test)]
@@ -65,7 +42,30 @@ mod tests {
     const EXAMPLE: &str = include_str!("example.txt");
     #[test]
     fn example_part_one() {
-        assert_eq!(part_one(EXAMPLE), 13);
+        assert_eq!(Barcode::new("yrrorrrrrrrrrrrrrrrrrrrrrrrrrrrrr?").get_cost(), 33);
+        assert_eq!(Barcode::new("rorov").get_cost(), 5);
+        assert_eq!(Barcode::new("????r?o?").get_cost(), 3);
+        assert_eq!(Barcode::new("o???b?g").get_cost(), 5);
+        assert_eq!(Barcode::new("??oyo??v").get_cost(), 6);
+        assert_eq!(Barcode::new("??b?g").get_cost(), 3);
+        assert_eq!(Barcode::new("??v?gg??").get_cost(), 4);
+        assert_eq!(Barcode::new("??b?????").get_cost(),  1);
+        assert_eq!(Barcode::new("???").get_cost(),  1);
+        assert_eq!(Barcode::new("rgbrgbrgbr").get_cost(),  3);
+        assert_eq!(Barcode::new("?rv").get_cost(),  2);
+        assert_eq!(Barcode::new("o??v???y").get_cost(),  5);
+        assert_eq!(Barcode::new("??bg?v??").get_cost(),  4);
+        assert_eq!(Barcode::new("y??").get_cost(),  1);
+        assert_eq!(Barcode::new("??g???").get_cost(),  1);
+        assert_eq!(Barcode::new("???r").get_cost(),  1);
+        assert_eq!(Barcode::new("bg????").get_cost(),  2);
+        assert_eq!(Barcode::new("r????rv").get_cost(),  4);
+        assert_eq!(Barcode::new("??").get_cost(),  1);
+        assert_eq!(Barcode::new("?y?b").get_cost(),  3);
+        assert_eq!(Barcode::new("gg?g").get_cost(),  1);
+        assert_eq!(Barcode::new("r?").get_cost(),  1);
+
+        assert_eq!(part_one(EXAMPLE), 16);
     }
 
     #[test]

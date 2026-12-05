@@ -1,77 +1,111 @@
-#[derive(Debug)]
-struct FreshIdRange {
-    start: u64,
-    end: u64,
+use std::collections::HashMap;
+
+fn digits(value: u32) -> Vec<u32> {
+    value.to_string().chars().map(|d| d.to_digit(10).unwrap()).collect()
 }
 
-impl FreshIdRange {
-    fn from_str(input: &str) -> Vec<Self> {
-        input
-            .lines()
-            .map(|line| {
-                let (start, end) = line.split_once("-").unwrap();
-                Self {
-                    start: start.parse().unwrap(),
-                    end: end.parse().unwrap(),
+fn safety(value: u32, res: u32) -> u32 {
+    if res > 9999 {
+        value
+    } else {
+        res
+    }
+}
+
+fn append(value: u32, x: u32) -> u32 {
+    assert!(x < 10);
+    value * 10 + x
+}
+
+fn multiple(value: u32, x: u32) -> u32 {
+    assert!(x < 10);
+    value * x
+}
+
+fn div(value: u32, x: u32) -> u32 {
+    assert!(x < 10);
+    value / x
+}
+
+fn replace(value: u32, from: u32, to: u32) -> u32 {
+    assert!(from <= to);
+    digits(value).iter_mut().fold(0, |acc, d| acc*10 + if *d == from { to } else {*d})
+}
+
+fn bksp(value: u32) -> u32 {
+    value / 10
+}
+
+fn oct(value: u32) -> u32 {
+   format!("{value:o}").chars().map(|d| d.to_digit(8).unwrap()).fold(0, |acc, d| acc*10 + d)
+}
+
+fn parse(input: &str, number_of_pushes: usize) -> u32 {
+    //let mut graph = petgraph::Graph::<u32, ()>::new();
+    //let mut node_map = HashMap::new();
+    //node_map.insert(0, graph.add_node(0));
+    let mut latest_nodes = vec![0u32];
+    let mut new_nodes = vec![];
+    for _ in 0..number_of_pushes {
+        for button in input.split(' ') {
+            match &button[1..button.len() - 1] {
+                "bksp" => {
+                    for latest_node in latest_nodes.iter() {
+                        new_nodes.push(safety(*latest_node, bksp(*latest_node)));
+                    }
                 }
-            })
-            .collect()
-    }
+                "oct" => {
+                    for latest_node in latest_nodes.iter() {
+                        new_nodes.push(safety(*latest_node, oct(*latest_node)));
+                    }
+                }
+                btn_str => {
+                    if btn_str.len() == 1 {
+                        let num = btn_str.parse::<u32>().unwrap();
+                        for latest_node in latest_nodes.iter() {
+                            new_nodes.push(safety(*latest_node, append(*latest_node, num)));
+                        }
+                    } else if btn_str.starts_with('*') {
+                        let num = btn_str[1..].parse::<u32>().unwrap();
+                        for latest_node in latest_nodes.iter() {
+                            new_nodes.push(safety(*latest_node, multiple(*latest_node, num)));
+                        }
+                    } else if btn_str.starts_with('/') {
+                        let num = btn_str[1..].parse::<u32>().unwrap();
+                        for latest_node in latest_nodes.iter() {
+                            new_nodes.push(safety(*latest_node, div(*latest_node, num)));
+                        }
+                    } else if let Some((x, y)) = btn_str.split_once("->") {
+                        for latest_node in latest_nodes.iter() {
+                            new_nodes.push(safety(*latest_node, replace(*latest_node, x.parse().unwrap(), y.parse().unwrap())));
+                        }
+                    } else {
+                        panic!("Unexpected button");
+                    }
+                }
+            }
+        }
+        latest_nodes.clear();
+        new_nodes.sort();
+        new_nodes.dedup();
+        if new_nodes == latest_nodes {
+            break;
+        }
+        latest_nodes = std::mem::take(&mut new_nodes);
+        println!("{}", latest_nodes.iter().fold(0, |acc, d| acc + d));
 
-    fn contains(&self, id: u64) -> bool {
-        self.start <= id && id <= self.end
     }
-}
+    println!("{:?}", latest_nodes);
+    latest_nodes.iter().fold(0, |acc, d| acc + d)
 
-fn parse(input: &str) -> (Vec<FreshIdRange>, Vec<u64>) {
-    let (fresh_id_ranges_str, ids_str) = input.split_once("\n\n").unwrap();
-    (
-        FreshIdRange::from_str(fresh_id_ranges_str),
-        ids_str.lines().map(|line| line.parse().unwrap()).collect(),
-    )
 }
 
 fn part_one(input: &str) -> u32 {
-    let (fresh_ranges, ids) = parse(input);
-    let mut result = 0u32;
-    for id in ids.iter() {
-        if fresh_ranges.iter().any(|range| range.contains(*id)) {
-            result += 1;
-            continue;
-        }
-    }
-    result
+    parse(input, 3)
 }
 
-fn part_two(input: &str) -> u64 {
-    let (mut fresh_ranges, _ids) = parse(input);
-    fresh_ranges.sort_unstable_by(|a, b| a.start.cmp(&b.start));
-
-    struct Acc {
-        count: u64,
-        last_end: u64,
-    }
-    fresh_ranges
-        .iter()
-        .fold(
-            Acc {
-                count: 0,
-                last_end: 0,
-            },
-            |acc: Acc, range| {
-                let start = range.start.max(acc.last_end);
-                let end = range.end + 1;
-                if start < end {
-                    Acc {
-                        count: acc.count + (end - start),
-                        last_end: end,
-                    }
-                } else {
-                    acc
-                }
-            },
-        )
-        .count
+fn part_two(input: &str) -> u32 {
+    parse(input, 100)
 }
 
 #[cfg(test)]
@@ -80,12 +114,12 @@ mod tests {
     const EXAMPLE: &str = include_str!("example.txt");
     #[test]
     fn example_part_one() {
-        assert_eq!(part_one(EXAMPLE), 3);
+        assert_eq!(part_one(EXAMPLE), 4268);
     }
 
     #[test]
     fn example_part_two() {
-        assert_eq!(part_two(EXAMPLE), 14);
+        assert_eq!(part_two(EXAMPLE), 0);
     }
 }
 
