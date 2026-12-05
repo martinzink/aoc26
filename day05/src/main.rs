@@ -1,111 +1,125 @@
-use std::collections::HashMap;
+use std::collections::HashSet;
 
-fn digits(value: u32) -> Vec<u32> {
-    value.to_string().chars().map(|d| d.to_digit(10).unwrap()).collect()
+fn safety(val: u32) -> Option<u32> {
+    if val > 9999 { None } else { Some(val) }
 }
 
-fn safety(value: u32, res: u32) -> u32 {
-    if res > 9999 {
-        value
-    } else {
-        res
+enum Btn {
+    Append(u32),
+    Multiple(u32),
+    Div(u32),
+    Replace(u32, u32),
+    Backspace,
+    Octal,
+}
+
+fn digits(value: u32) -> Vec<u32> {
+    value
+        .to_string()
+        .chars()
+        .map(|d| d.to_digit(10).unwrap())
+        .collect()
+}
+
+impl Btn {
+    fn new(s: &str) -> Btn {
+        if s.len() == 1 {
+            Btn::Append(s.parse().unwrap())
+        } else if let Some((_, v)) = s.split_once('*') {
+            Btn::Multiple(v.parse().unwrap())
+        } else if let Some((_, v)) = s.split_once('/') {
+            Btn::Div(v.parse().unwrap())
+        } else if let Some((x, y)) = s.split_once("->") {
+            Btn::Replace(x.parse().unwrap(), y.parse().unwrap())
+        } else if s == "oct" {
+            Btn::Octal
+        } else if s == "bksp" {
+            Btn::Backspace
+        } else {
+            panic!();
+        }
+    }
+
+    fn calc(&self, val: u32) -> Option<u32> {
+        match self {
+            Btn::Append(m) => safety(val * 10 + m),
+            Btn::Multiple(x) => safety(val * x),
+            Btn::Div(x) => safety(val / x),
+            Btn::Replace(f, t) => safety(
+                digits(val)
+                    .iter_mut()
+                    .fold(0, |acc, d| acc * 10 + if d == f { t } else { d }),
+            ),
+            Btn::Backspace => safety(val / 10),
+            Btn::Octal => safety(
+                format!("{val:o}")
+                    .chars()
+                    .map(|d| d.to_digit(8).unwrap())
+                    .fold(0, |acc, d| acc * 10 + d),
+            ),
+        }
     }
 }
 
-fn append(value: u32, x: u32) -> u32 {
-    assert!(x < 10);
-    value * 10 + x
+struct Microwave {
+    buttons: Vec<Btn>,
+    nodes: HashSet<u32>,
+    latest_nodes: HashSet<u32>,
 }
 
-fn multiple(value: u32, x: u32) -> u32 {
-    assert!(x < 10);
-    value * x
-}
-
-fn div(value: u32, x: u32) -> u32 {
-    assert!(x < 10);
-    value / x
-}
-
-fn replace(value: u32, from: u32, to: u32) -> u32 {
-    assert!(from <= to);
-    digits(value).iter_mut().fold(0, |acc, d| acc*10 + if *d == from { to } else {*d})
-}
-
-fn bksp(value: u32) -> u32 {
-    value / 10
-}
-
-fn oct(value: u32) -> u32 {
-   format!("{value:o}").chars().map(|d| d.to_digit(8).unwrap()).fold(0, |acc, d| acc*10 + d)
-}
-
-fn parse(input: &str, number_of_pushes: usize) -> u32 {
-    //let mut graph = petgraph::Graph::<u32, ()>::new();
-    //let mut node_map = HashMap::new();
-    //node_map.insert(0, graph.add_node(0));
-    let mut latest_nodes = vec![0u32];
-    let mut new_nodes = vec![];
-    for _ in 0..number_of_pushes {
+impl Microwave {
+    fn new(input: &str) -> Self {
+        let mut buttons = vec![];
         for button in input.split(' ') {
-            match &button[1..button.len() - 1] {
-                "bksp" => {
-                    for latest_node in latest_nodes.iter() {
-                        new_nodes.push(safety(*latest_node, bksp(*latest_node)));
+            buttons.push(Btn::new(&button[1..button.len() - 1]));
+        }
+        let mut nodes = HashSet::new();
+        nodes.insert(0);
+        let mut latest_nodes = HashSet::new();
+        latest_nodes.insert(0);
+        Self {
+            buttons,
+            nodes,
+            latest_nodes,
+        }
+    }
+
+    fn push(&mut self) -> bool {
+        let mut new_nodes = HashSet::new();
+        for node in &self.latest_nodes {
+            for btn in self.buttons.iter() {
+                match btn.calc(*node) {
+                    Some(c) => {
+                        if !self.nodes.contains(&c) {
+                            new_nodes.insert(c);
+                            self.nodes.insert(c);
+                        }
                     }
-                }
-                "oct" => {
-                    for latest_node in latest_nodes.iter() {
-                        new_nodes.push(safety(*latest_node, oct(*latest_node)));
-                    }
-                }
-                btn_str => {
-                    if btn_str.len() == 1 {
-                        let num = btn_str.parse::<u32>().unwrap();
-                        for latest_node in latest_nodes.iter() {
-                            new_nodes.push(safety(*latest_node, append(*latest_node, num)));
-                        }
-                    } else if btn_str.starts_with('*') {
-                        let num = btn_str[1..].parse::<u32>().unwrap();
-                        for latest_node in latest_nodes.iter() {
-                            new_nodes.push(safety(*latest_node, multiple(*latest_node, num)));
-                        }
-                    } else if btn_str.starts_with('/') {
-                        let num = btn_str[1..].parse::<u32>().unwrap();
-                        for latest_node in latest_nodes.iter() {
-                            new_nodes.push(safety(*latest_node, div(*latest_node, num)));
-                        }
-                    } else if let Some((x, y)) = btn_str.split_once("->") {
-                        for latest_node in latest_nodes.iter() {
-                            new_nodes.push(safety(*latest_node, replace(*latest_node, x.parse().unwrap(), y.parse().unwrap())));
-                        }
-                    } else {
-                        panic!("Unexpected button");
-                    }
+                    None => {}
                 }
             }
         }
-        latest_nodes.clear();
-        new_nodes.sort();
-        new_nodes.dedup();
-        if new_nodes == latest_nodes {
-            break;
-        }
-        latest_nodes = std::mem::take(&mut new_nodes);
-        println!("{}", latest_nodes.iter().fold(0, |acc, d| acc + d));
-
+        self.latest_nodes = new_nodes;
+        !self.latest_nodes.is_empty()
     }
-    println!("{:?}", latest_nodes);
-    latest_nodes.iter().fold(0, |acc, d| acc + d)
 
+    fn calc_sum(&mut self) -> u32 {
+        self.nodes.iter().fold(0, |acc, node| acc + node)
+    }
 }
 
 fn part_one(input: &str) -> u32 {
-    parse(input, 3)
+    let mut micro = Microwave::new(input);
+    for _ in 0..3 {
+        micro.push();
+    }
+    micro.calc_sum()
 }
 
 fn part_two(input: &str) -> u32 {
-    parse(input, 100)
+    let mut micro = Microwave::new(input);
+    while micro.push() {}
+    micro.calc_sum()
 }
 
 #[cfg(test)]
@@ -119,7 +133,7 @@ mod tests {
 
     #[test]
     fn example_part_two() {
-        assert_eq!(part_two(EXAMPLE), 0);
+        assert_eq!(part_two(EXAMPLE), 35332647);
     }
 }
 

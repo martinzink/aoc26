@@ -218,9 +218,6 @@ dependencies = [
 [[package]]
 name = "day05"
 version = "0.1.0"
-dependencies = [
- "petgraph",
-]
 
 [[package]]
 name = "day06"
